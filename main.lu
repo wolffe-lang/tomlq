@@ -534,13 +534,21 @@ fn spec_run(dir: str, verbose: bool, only: str) -> !int {
     0
 }
 
+/// tomlq's version; CHANGELOG.md's newest section names the same one.
+const VERSION: str = "0.1.1"
+
+/// The wolf this version was tested with. wolf cannot embed the compiler's own version
+/// at build time, so --version says "tested with"; test.sh's V1 row checks it against
+/// the wolf the rows run with.
+const WOLF_VERSION: str = "0.2.40"
+
 fn main() -> !int {
     let args = env_args()
     if args.len == 0 {
         return usage_err()
     }
     if args[0] == "--version" {
-        print("tomlq 0.1.1 (built with wolf 0.2.34)")
+        print("tomlq {VERSION} (tested with wolf {WOLF_VERSION})")
         return 0
     }
     if args[0] == "--help" {
