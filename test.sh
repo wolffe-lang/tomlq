@@ -42,7 +42,10 @@ row I4 0 '2' '' "printf 'a = \"\xff\"\n' | ./tomlq --json - >/dev/null 2>&1; ech
 row E1 2 '' 'usage: tomlq [--json | --tagged] FILE|-' "./tomlq"
 row E2 2 '' 'tomlq: unknown option: --bogus' "./tomlq --bogus x"
 row E3 2 '' 'tomlq: /nonexistent: no such file' "./tomlq --json /nonexistent"
-row V1 0 'tomlq 0.1.1 (built with wolf 0.2.34)' '' "./tomlq --version"
+# V1: the CHANGELOG's newest version, and the wolf these rows run with (wolf cannot embed its own version)
+v1_version=$(sed -n 's/^## \([0-9][0-9.]*\) .*/\1/p' CHANGELOG.md | head -n 1)
+v1_wolf=$(wolf --version 2>/dev/null | awk 'NR == 1 {print $2}')
+row V1 0 "tomlq $v1_version (tested with wolf $v1_wolf)" '' "./tomlq --version"
 rm -f .c2.toml .c3.toml
 
 # test.sh, part 2 — the corpus (toml-test's own runner is the grader), stdin = file, JSON validity, P1.
