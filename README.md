@@ -13,7 +13,7 @@ A TOML 1.0 parser and query tool in wolf, graded against the `toml-test` corpus 
 wolf build main.lu -o tomlq
 ```
 
-Requires wolf 0.2.34 (https://github.com/wolffe-lang/wolf-lang).
+Tested with wolf 0.2.40 (https://github.com/wolffe-lang/wolf-lang); `tomlq --version` names it.
 
 ## Usage
 
