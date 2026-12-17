@@ -86,6 +86,19 @@ tomlq: -:2:1: key a already defined
 exit=2
 ```
 
+## Query paths
+
+An empty path or `.` selects the document root. Other paths have an optional leading
+`.` and one or more keys separated by dots. A key is bare (`a-z`, `A-Z`, `0-9`, `_`,
+`-`) or quoted using TOML basic (`"…"`) or literal (`'…'`) string syntax. Quote empty
+keys and keys containing spaces or dots; use `\"`, `\\`, or Unicode escapes in a
+basic quoted key. A key or an index can be followed by `[N]` for a zero-based array
+index, where `N` is one or more decimal digits. Spaces are allowed inside quoted keys
+but not between path steps.
+
+A malformed path exits 2 without a value, even if an earlier key is missing from the
+document. A valid path that does not resolve still exits 1.
+
 ## Exit codes
 
 - 0: ok.
