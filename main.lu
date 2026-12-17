@@ -168,97 +168,100 @@ fn tagged_file(path: str) -> !int {
     0
 }
 
-enum PathPart {
-    Key(str),
-    Index(int),
-}
-
-fn path_digit(ch: str) -> bool {
-    ch >= "0" && ch <= "9"
-}
-
-fn path_bare_char(ch: str) -> bool {
-    ch >= "A" && ch <= "Z" || ch >= "a" && ch <= "z" || path_digit(ch) || ch == "_" || ch == "-"
-}
-
-/// Read an entire path before looking up any segment in the document.
-fn parse_path(path: str) -> List[PathPart] ! {ParseError(int, int, str)} {
-    var c = cursor_init(path)
-    var parts = List[PathPart]()
-    if cursor_peek(c) == "." {
-        cursor_advance(mut c)
+/// Navigate the arena tree by a dot-separated path. Returns the node index, or -1 if not found.
+/// Handles leading ".", quoted segments (."a b"), and [N] indexes into arrays.
+fn navigate_path(arena: List[Node], root: int, path: str) -> int {
+    if path == "" {
+        return root
     }
-    if cursor_at_end(c) {
-        return parts
-    }
-    while true {
-        let ch = cursor_peek(c)
-        let key = if ch == "\"" || ch == "'" {
-            parse_key_string(mut c)?
-        } else {
-            let first = c.pos
-            while path_bare_char(cursor_peek(c)) {
-                cursor_advance(mut c)
-            }
-            if first == c.pos {
-                return ParseError(c.line, c.col, "expected a key")
-            }
-            path[first..c.pos]
-        }
-        (mut parts).push(PathPart.Key(key))
-        while cursor_peek(c) == "[" {
-            cursor_advance(mut c)
-            let first = c.pos
-            while path_digit(cursor_peek(c)) {
-                cursor_advance(mut c)
-            }
-            if first == c.pos || cursor_peek(c) != "]" {
-                return ParseError(c.line, c.col, "expected an unsigned index and closing ]")
-            }
-            // A number larger than any representable index is a valid miss.
-            let idx = path[first..c.pos].to_int() else 0 - 1
-            cursor_advance(mut c)
-            (mut parts).push(PathPart.Index(idx))
-        }
-        if cursor_at_end(c) {
-            return parts
-        }
-        if cursor_peek(c) != "." {
-            return ParseError(c.line, c.col, "expected a dot between keys")
-        }
-        cursor_advance(mut c)
-    }
-    parts
-}
-
-/// Navigate a validated path. Return -1 for a missing part or -2 for a type mismatch.
-fn navigate_path(arena: List[Node], root: int, parts: List[PathPart]) -> int {
     var current = root
-    for part in parts {
-        match part {
-            PathPart.Index(i) => {
-                if node_kind(arena, current) != 1 {
-                    return -2
+    var pos = 0
+    // Skip leading "."
+    if (path.get(0..1) else "") == "." {
+        pos = 1
+    }
+    while pos < path.len {
+        // Check for [N] index
+        if (path.get(pos..pos + 1) else "") == "[" {
+            // Parse index
+            var end = pos + 1
+            while end < path.len {
+                let ch = path.get(end..end + 1) else ""
+                if ch == "]" {
+                    break
                 }
-                if i < 0 || i >= node_kid_len(arena, current) {
-                    return -1
+                end = end + 1
+            }
+            let idx_str = path.get(pos + 1..end) else ""
+            let idx = idx_str.to_int() else -1
+            if idx < 0 {
+                return -1
+            }
+            pos = end + 1
+            // Index into array
+            if node_kind(arena, current) != 1 {
+                return -2
+            }
+            let nkids = node_kid_len(arena, current)
+            if idx >= nkids {
+                return -1
+            }
+            current = node_kid_at(arena, current, idx)
+            // Skip "." after index
+            if pos < path.len && (path.get(pos..pos + 1) else "") == "." {
+                pos = pos + 1
+            }
+            continue
+        }
+        // Find next "." or "[", handling quoted keys
+        var next = pos
+        if (path.get(pos..pos + 1) else "") == "\"" {
+            // Quoted key: find the closing quote
+            next = pos + 1
+            while next < path.len {
+                let ch = path.get(next..next + 1) else ""
+                if ch == "\"" {
+                    break
                 }
+                next = next + 1
+            }
+            next = next + 1 // skip closing quote
+        } else {
+            while next < path.len {
+                let ch = path.get(next..next + 1) else ""
+                if ch == "." || ch == "[" {
+                    break
+                }
+                next = next + 1
+            }
+        }
+        var key = path.get(pos..next) else ""
+        // Strip quotes from the key
+        if key.starts_with("\"") && key.ends_with("\"") {
+            key = key.get(1..key.len - 1) else key
+        }
+        pos = next
+        // Skip "."
+        if pos < path.len && (path.get(pos..pos + 1) else "") == "." {
+            pos = pos + 1
+        }
+        // Find key in current node
+        if node_kind(arena, current) != 0 {
+            return -2
+        }
+        let nkeys = node_key_len(arena, current)
+        var found = false
+        var i = 0
+        while i < nkeys {
+            if node_key_at(arena, current, i) == key {
                 current = node_kid_at(arena, current, i)
-            },
-            PathPart.Key(key) => {
-                if node_kind(arena, current) != 0 {
-                    return -2
-                }
-                let nkeys = node_key_len(arena, current)
-                var i = 0
-                while i < nkeys && node_key_at(arena, current, i) != key {
-                    i = i + 1
-                }
-                if i == nkeys {
-                    return -1
-                }
-                current = node_kid_at(arena, current, i)
-            },
+                found = true
+                break
+            }
+            i = i + 1
+        }
+        if !found {
+            return -1
         }
     }
     current
@@ -313,12 +316,6 @@ fn print_raw_value(arena: List[Node], i: int) {
 
 /// Parse a file and navigate to a path, then perform an action.
 fn query_file(path: str, file: str, action: str) -> !int {
-    let parts = parse_path(path) else |e| match e {
-        ParseError(_, col, reason) => {
-            eprint("tomlq: invalid path at column {col}: {reason}")
-            return 2
-        },
-    }
     let text = read_input(file) else |ReadError(msg)| {
         eprint("tomlq: {file}: {msg}\n")
         return 2
@@ -330,7 +327,7 @@ fn query_file(path: str, file: str, action: str) -> !int {
             return 2
         },
     }
-    let node = navigate_path(p.arena, root, parts)
+    let node = navigate_path(p.arena, root, path)
     if node < 0 {
         if node == -2 {
             eprint("tomlq: {path}: not a table\n")
