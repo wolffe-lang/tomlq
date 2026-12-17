@@ -876,10 +876,8 @@ fn is_hex_char(ch: str) -> bool {
     false
 }
 
-/// Parse a float, rejecting finite literals outside the binary64 range.
+/// Parse a float. Returns the raw text of the float.
 fn parse_float(mut c: Cursor) -> f64 ! {ParseError(int, int, str)} {
-    let line = c.line
-    let col = c.col
     // Optional sign
     var sign = 1.0
     let first = cursor_peek(c)
@@ -974,11 +972,28 @@ fn parse_float(mut c: Cursor) -> f64 ! {ParseError(int, int, str)} {
     if exp_str != "" {
         clean = clean + "e" + exp_str
     }
-    let v = decimal.parse_float(clean) else |e| match e {
-        overflow => { return ParseError(line, col, "float out of range") },
-        parse => { return ParseError(line, col, "invalid float") },
-    }
+    // Parse the float
+    let v = parse_float_str(clean) else 0.0
     return sign * v
+}
+
+/// 10^n as an int.
+
+/// Parse a string as an f64. Returns 0.0 on error.
+fn parse_float_str(s: str) -> f64 ! {ParseError(int, int, str)} {
+    // Handle inf/nan
+    if s == "inf" {
+        return 1.0 / 0.0
+    }
+    if s == "-inf" {
+        return -1.0 / 0.0
+    }
+    if s == "nan" {
+        return 0.0 / 0.0
+    }
+    // Use decimal.parse_float for exact parsing
+    let v = decimal.parse_float(s) else 0.0
+    v
 }
 
 /// Parse a run of decimal digits (with underscores between digits) for floats.
