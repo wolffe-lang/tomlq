@@ -108,7 +108,7 @@ bash tools/fetch-corpus.sh
 
 ## Plain JSON
 
-Keys in document order. `inf`, `-inf`, `nan` as strings. Floats always have a `.` or an exponent. Date-times normalised: a space between date and time becomes `T`.
+Keys in document order. `inf`, `-inf`, `nan` as strings. Floats always have a `.` or an exponent. Finite literals that overflow binary64 are a parse error; underflow uses IEEE 754 rounding, including signed zero. Date-times normalised: a space between date and time becomes `T`.
 
 `--raw` prints a scalar bare (the default for a PATH query; kept for scripts). `--only SUBDIR` runs one corpus subtree. `--spec-verbose` prints each failing case's first differing path and both values.
 
