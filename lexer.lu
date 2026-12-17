@@ -930,10 +930,12 @@ fn parse_float(mut c: Cursor) -> f64 ! {ParseError(int, int, str)} {
     if before == "" {
         return ParseError(c.line, c.col, "no digits before decimal point in float")
     }
-    // Underscores separate digits but do not permit leading zeros.
-    let digits = before.replace("_", "")
-    if digits.starts_with("0") && digits.len > 1 {
-        return ParseError(c.line, c.col, "leading zeros in float")
+    // Check for leading zero
+    if before.starts_with("0") && before.len > 1 {
+        let next = before.get(1..2) else ""
+        if next.len > 0 && next[0..1] >= "0" && next[0..1] <= "9" {
+            return ParseError(c.line, c.col, "leading zeros in float")
+        }
     }
     // Check for decimal point
     var after_dot = ""
@@ -965,7 +967,7 @@ fn parse_float(mut c: Cursor) -> f64 ! {ParseError(int, int, str)} {
         exp_str = exp_str + exp_digits.replace("_", "")
     }
     // Build the clean string and parse
-    var clean = digits
+    var clean = before.replace("_", "")
     if after_dot != "" {
         clean = clean + "." + after_dot.replace("_", "")
     }
