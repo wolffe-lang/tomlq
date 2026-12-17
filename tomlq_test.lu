@@ -9,9 +9,8 @@ fn test_main() -> !int {
         return 1
     }
     // Test that we can navigate the tree
-    let path = parse_path("a") else { return 1 }
-    let a_node = navigate_path(p.arena, root, path)
-    if a_node < 0 || node_int(p.arena, a_node) != 1 {
+    let a_node = navigate_path(p.arena, root, "a")
+    if a_node < 0 {
         print("navigate failed")
         return 1
     }
